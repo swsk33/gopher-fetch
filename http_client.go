@@ -106,11 +106,17 @@ func sendRequest(url, method string, rangeStart, rangeEnd int64) (*http.Response
 	}
 	// 加入请求头
 	request.Header.Set("User-Agent", GlobalConfig.HttpClient.UserAgent)
-	if rangeStart != -1 && rangeEnd != -1 {
-		request.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", rangeStart, rangeEnd))
-	} else if rangeStart != -1 {
-		request.Header.Set("Range", fmt.Sprintf("bytes=%d-", rangeStart))
+	// 仅指定了分片请求范围时加入Range头
+	if rangeStart > -1 {
+		rangeValue := fmt.Sprintf("bytes=%d-", rangeStart)
+		// 如果指定了结尾
+		if rangeEnd > -1 {
+			rangeValue += strconv.FormatInt(rangeEnd, 10)
+		}
+		// 加入请求头
+		request.Header.Set("Range", rangeValue)
 	}
+	// 加入额外请求头
 	for key, value := range GlobalConfig.HttpClient.Headers {
 		request.Header.Set(key, value)
 	}
@@ -135,14 +141,14 @@ func sendRequest(url, method string, rangeStart, rangeEnd int64) (*http.Response
 func probeByHead(url string) (int64, bool, error) {
 	// 发送HEAD请求，获取Length
 	response, e := sendRequest(url, http.MethodHead, -1, -1)
-	defer func() {
-		_ = response.Body.Close()
-	}()
 	// 错误判断
 	if e != nil {
 		logger.ErrorLine("发送HEAD请求失败！")
 		return -1, false, e
 	}
+	defer func() {
+		_ = response.Body.Close()
+	}()
 	// 状态码判断
 	if response.StatusCode >= 400 {
 		logger.Error("HEAD请求状态码不正确：%d\n", response.StatusCode)
@@ -171,14 +177,14 @@ func probeByHead(url string) (int64, bool, error) {
 func probeByGet(url string) (int64, bool, error) {
 	// 发送GET请求，获取Length
 	response, e := sendRequest(url, http.MethodGet, 0, 0)
-	defer func() {
-		_ = response.Body.Close()
-	}()
 	// 错误判断
 	if e != nil {
 		logger.ErrorLine("发送GET请求失败！")
 		return -1, false, e
 	}
+	defer func() {
+		_ = response.Body.Close()
+	}()
 	// 状态码判断
 	if response.StatusCode >= 400 {
 		logger.Error("GET请求状态码不正确：%d\n", response.StatusCode)
@@ -186,15 +192,16 @@ func probeByGet(url string) (int64, bool, error) {
 	}
 	// 解析长度
 	contentRange := response.Header.Get("Content-Range")
-	if contentRange == "" || !strings.Contains(contentRange, "/") {
+	_, totalSizeString, exists := strings.Cut(contentRange, "/")
+	if !exists {
 		return -1, false, fmt.Errorf("Content-Range为空或有误：%s", contentRange)
 	}
-	// 截取总大小
-	totalString := strings.TrimSpace(contentRange[strings.LastIndex(contentRange, "/")+1:])
-	if totalString == "*" {
-		return -1, false, errors.New("无法获取请求内容长度")
+	// 判断总大小
+	if totalSizeString == "*" {
+		return -1, false, errors.New("无法获取下载文件总大小")
 	}
-	totalSize, e := strconv.ParseInt(totalString, 10, 64)
+	// 转换总大小字段
+	totalSize, e := strconv.ParseInt(totalSizeString, 10, 64)
 	if e != nil {
 		return -1, false, fmt.Errorf("解析文件大小出错：%w", e)
 	}

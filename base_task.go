@@ -18,7 +18,7 @@ type baseTask struct {
 	// 是否从进度文件恢复的任务
 	isRecover bool
 	// 状态性质属性
-	// 下载文件的总大小（字节）
+	// 下载文件的总大小（字节），未知则为-1
 	TotalSize int64 `json:"totalSize"`
 	// 已下载部分的大小（字节）
 	DownloadSize int64 `json:"downloadSize"`
@@ -32,6 +32,9 @@ type baseTask struct {
 
 // 创建空白文件，需要在获取长度后调用
 func (task *baseTask) createFile() error {
+	if task.TotalSize == -1 {
+		return createBlankFile(task.FilePath, 0)
+	}
 	return createBlankFile(task.FilePath, task.TotalSize)
 }
 

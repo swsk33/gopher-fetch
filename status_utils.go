@@ -46,7 +46,11 @@ func ComputeRemainTime(status *TaskStatus) float64 {
 //
 //   - status 当前时刻的下载状态对象
 func DefaultProcessLookup(status *TaskStatus) {
-	realTimeLogger.Info("\033[2K当前下载进度：%.2f %% 实际并发数：%d 当前速度：%s 预计剩余时间：%.1f秒\n", float64(status.DownloadSize)/float64(status.TotalSize)*100, status.Concurrency, ComputeSpeed(status.Speed, time.Millisecond), ComputeRemainTime(status)/1000)
+	if status.TotalSize == -1 {
+		realTimeLogger.Info("\033[2K流式下载中，当前速度：%s\n", ComputeSpeed(status.Speed, time.Millisecond))
+	} else {
+		realTimeLogger.Info("\033[2K当前下载进度：%.2f %% 实际并发数：%d 当前速度：%s 预计剩余时间：%.1f秒\n", float64(status.DownloadSize)/float64(status.TotalSize)*100, status.Concurrency, ComputeSpeed(status.Speed, time.Millisecond), ComputeRemainTime(status)/1000)
+	}
 	if !status.IsShutdown {
 		fmt.Print("\033[A")
 	}

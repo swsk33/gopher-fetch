@@ -8,6 +8,7 @@ import (
 
 	tp "gitee.com/swsk33/concurrent-task-pool/v2"
 	"gitee.com/swsk33/gopher-notify"
+	"gitee.com/swsk33/sclog"
 )
 
 // ParallelGetTask 多线程下载任务类
@@ -194,7 +195,7 @@ func (task *ParallelGetTask) downloadShard() error {
 	// 启动分片下载
 	taskPool.Start()
 	// 完成下载，发布结束状态
-	publishParallelTaskStatus(task, true)
+	publishTaskStatus(&task.baseTask, task.concurrentTaskCount, true)
 	if !taskPool.IsInterrupt() {
 		logger.Info("文件：%s下载完成！\n", task.FilePath)
 	} else {
@@ -209,8 +210,10 @@ func (task *ParallelGetTask) Run() error {
 	if !task.isRecover {
 		// 获取文件长度
 		e := task.getLength()
+		// 获取大小失败则回退至流式下载
 		if e != nil {
-			return e
+			sclog.WarnLine("获取文件大小失败，回退至单线程流式下载方式...")
+			return fallbackToStreamTask(&task.baseTask).Run()
 		}
 		// 分配所有分片任务
 		task.allocateTask()

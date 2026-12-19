@@ -68,7 +68,7 @@ var GlobalConfig = &FetchConfig{
 	HttpClient: HttpClientConfig{
 		MaxRedirects: 20,
 		HttpVersion:  HttpAuto,
-		UserAgent:    "GopherFetch/1.9.0",
+		UserAgent:    "GopherFetch/1.10.0",
 		Headers:      make(map[string]string),
 		Proxy:        ProxyEnv,
 	},

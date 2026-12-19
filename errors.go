@@ -25,26 +25,24 @@ func (e *retryError) Error() string {
 	return fmt.Sprintf("单线程下载任务出现错误！%s", message)
 }
 
-// 创建一个用于分片任务的重试错误对象
+// 任务重试逻辑
 //
-//   - task 分片任务对象
-//   - message 重试原因
-func createShardRetryError(task *shardTask, message string) error {
-	return &retryError{
-		order:      task.Config.Order,
-		retryCount: task.Status.retryCount,
-		reason:     message,
-	}
-}
-
-// 创建一个用于单线程任务的重试错误对象
+//   - order 任务的分片序号，单线程任务传入0即可
+//   - retryCount 当前的重试次数，传入task内部状态属性指针，传入后会自动+1
+//   - reason 重试原因
+//   - e 原始错误
 //
-//   - task 单线程任务对象
-//   - message 重试原因
-func createMonoRetryError(task *MonoGetTask, message string) error {
-	return &retryError{
-		order:      0,
-		retryCount: task.retryCount,
-		reason:     message,
+// 当未达到最大重试次数时，返回类型为retryError的错误对象，否则返回原始错误，原始错误视为中断任务
+func taskRetry(order int, retryCount *int, reason string, e error) error {
+	// 未到最大重试次数，返回重试错误
+	if *retryCount < GlobalConfig.Retry {
+		*retryCount++
+		return &retryError{
+			order:      order,
+			retryCount: *retryCount,
+			reason:     reason,
+		}
 	}
+	// 否则，中断并返回错误
+	return e
 }

@@ -27,7 +27,9 @@ func createBlankFile(path string, size int64) error {
 		logger.ErrorLine("调整文件大小出错！")
 		return e
 	}
-	logger.InfoLine("已为下载文件预分配磁盘空间！")
+	if size > 0 {
+		logger.InfoLine("已为下载文件预分配磁盘空间！")
+	}
 	return nil
 }
 

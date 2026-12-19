@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gitee.com/swsk33/gopher-notify"
+	"gitee.com/swsk33/sclog"
 )
 
 // MonoGetTask 单线程下载任务对象
@@ -72,22 +73,6 @@ func NewMonoGetTaskFromFile(file string) (*MonoGetTask, error) {
 	return &task, nil
 }
 
-// 单线程任务重试逻辑
-//
-//   - reason 重试原因
-//   - e 实际发生的错误
-//
-// 若未达到最大重试次数，则返回可重试错误对象，否则返回实际错误对象
-func (task *MonoGetTask) retry(reason string, e error) error {
-	// 未到最大重试次数，返回重试错误
-	if task.retryCount < GlobalConfig.Retry {
-		task.retryCount++
-		return createMonoRetryError(task, reason)
-	}
-	// 否则，中断并返回错误
-	return e
-}
-
 // 获取下载文件大小
 func (task *MonoGetTask) getLength() error {
 	length, supportRange, e := getContentLength(task.Url)
@@ -114,14 +99,14 @@ func (task *MonoGetTask) fetchFile() error {
 	errorMessage, e := downloadFile(task.Url, task.FilePath, task.DownloadSize, -1, &task.DownloadSize, &task.taskDone,
 		nil,
 		func(addSize int64) {
-			publishMonoTaskStatus(task, false)
+			publishTaskStatus(&task.baseTask, 1, false)
 		},
 		func() {
-			publishMonoTaskStatus(task, true)
+			publishTaskStatus(&task.baseTask, 0, true)
 		})
 	// 出现错误视情况返回重试错误
 	if e != nil {
-		return task.retry(errorMessage, e)
+		return taskRetry(0, &task.retryCount, errorMessage, e)
 	}
 	logger.Info("文件%s下载完成！\n", task.FilePath)
 	return nil
@@ -131,8 +116,10 @@ func (task *MonoGetTask) fetchFile() error {
 func (task *MonoGetTask) Run() error {
 	// 获取文件大小
 	e := task.getLength()
+	// 获取大小失败则回退至流式下载
 	if e != nil {
-		return e
+		sclog.WarnLine("获取文件大小失败，回退至单线程流式下载方式...")
+		return fallbackToStreamTask(&task.baseTask).Run()
 	}
 	// 如果不是恢复的任务，则创建空白文件
 	if !task.isRecover {

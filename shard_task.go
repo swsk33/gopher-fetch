@@ -57,22 +57,6 @@ func newShardTask(url string, order int, filePath string, rangeStart int64, rang
 	}
 }
 
-// 分片重试逻辑
-//
-//   - reason 重试原因
-//   - e 实际发生的错误
-//
-// 若未达到最大重试次数，则返回可重试错误对象，否则返回实际错误对象
-func (task *shardTask) retry(reason string, e error) error {
-	// 未到最大重试次数，返回重试错误
-	if task.Status.retryCount < GlobalConfig.Retry {
-		task.Status.retryCount++
-		return createShardRetryError(task, reason)
-	}
-	// 否则，中断并返回错误
-	return e
-}
-
 // 下载对应分片，该方法在并发任务池中作为一个异步任务并发调用
 func (task *shardTask) getShard() error {
 	// 进行下载
@@ -91,7 +75,7 @@ func (task *shardTask) getShard() error {
 		})
 	// 视情况重试
 	if e != nil {
-		return task.retry(errorMessage, e)
+		return taskRetry(task.Config.Order, &task.Status.retryCount, errorMessage, e)
 	}
 	return nil
 }

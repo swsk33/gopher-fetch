@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	parallelTaskUrl    = "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.5.0-amd64-DVD-1.iso"
-	parallelFileSha256 = "343b6e02a8bdf6429eb3722ee0056b5c7d9ad17d88328e499909da7205e55f50"
+	parallelTaskUrl    = "https://cdimage.debian.org/cdimage/archive/13.6.0/amd64/iso-dvd/debian-13.6.0-amd64-DVD-1.iso"
+	parallelFileSha256 = "e97736b7f49af22497c8df95e381ea5025faf3575af4b7ca6d5f40971265364e"
 )
 
 // 运行多线程下载任务测试

@@ -16,9 +16,10 @@ const (
 	shardDone = "shard-done"
 )
 
-// TaskStatus 表示一个时刻的多线程下载任务的任务状态
+// TaskStatus 表示一个时刻的某个下载任务的任务状态
 type TaskStatus struct {
 	// 下载文件的总大小（字节）
+	// -1表示未知大小
 	TotalSize int64
 	// 已下载大小（字节）
 	DownloadSize int64
@@ -30,28 +31,16 @@ type TaskStatus struct {
 	IsShutdown bool
 }
 
-// 发布一个 ParallelGetTask 分片下载任务的当前状态，通知其所有的观察者
+// 发布任务的下载状态，通知其所有观察者
 //
-//   - task 对应的下载任务
-//   - shutdown 该下载任务是否已经结束或者被中断
-func publishParallelTaskStatus(task *ParallelGetTask, shutdown bool) {
-	task.statusSubject.UpdateAndNotify(&TaskStatus{
-		TotalSize:    task.TotalSize,
-		DownloadSize: task.DownloadSize,
-		Concurrency:  task.concurrentTaskCount,
-		IsShutdown:   shutdown,
-	}, false)
-}
-
-// 发布一个 MonoGetTask 单线程下载任务的当前状态，通知其所有观察者
-//
-//   - task 对应的单线程下载任务
-//   - shutdown 该下载任务是否已经结束
-func publishMonoTaskStatus(task *MonoGetTask, shutdown bool) {
-	task.statusSubject.UpdateAndNotify(&TaskStatus{
-		TotalSize:    task.TotalSize,
-		DownloadSize: task.DownloadSize,
-		Concurrency:  1,
+//   - base 传入继承的基础任务对象，用于获取公用信息
+//   - currentCount 任务并发数
+//   - shutdown 任务是否完成
+func publishTaskStatus(base *baseTask, currentCount int, shutdown bool) {
+	base.statusSubject.UpdateAndNotify(&TaskStatus{
+		TotalSize:    base.TotalSize,
+		DownloadSize: base.DownloadSize,
+		Concurrency:  currentCount,
 		IsShutdown:   shutdown,
 	}, false)
 }
@@ -67,7 +56,7 @@ func (subscriber *sizeChangeSubscriber) OnSubscribe(e *gopher_notify.Event[strin
 	// 改变多线程任务状态
 	subscriber.task.DownloadSize += e.GetData()
 	// 发布多线程任务状态
-	publishParallelTaskStatus(subscriber.task, false)
+	publishTaskStatus(&subscriber.task.baseTask, subscriber.task.concurrentTaskCount, false)
 }
 
 // 订阅分片任务启动的订阅者
@@ -76,12 +65,12 @@ type shardStartSubscriber struct {
 	task *ParallelGetTask
 }
 
-// OnSubscribe 当有一个分片任务启动时的自定义时间处理
+// OnSubscribe 当有一个分片任务启动时的自定义事件处理
 func (subscriber *shardStartSubscriber) OnSubscribe(e *gopher_notify.Event[string, int64]) {
 	// 改变多线程任务状态
 	subscriber.task.concurrentTaskCount++
 	// 发布多线程任务状态
-	publishParallelTaskStatus(subscriber.task, false)
+	publishTaskStatus(&subscriber.task.baseTask, subscriber.task.concurrentTaskCount, false)
 }
 
 // 订阅分片任务完成的订阅者
@@ -95,7 +84,7 @@ func (subscriber *shardDoneSubscriber) OnSubscribe(e *gopher_notify.Event[string
 	// 改变多线程任务状态
 	subscriber.task.concurrentTaskCount--
 	// 发布多线程任务状态
-	publishParallelTaskStatus(subscriber.task, false)
+	publishTaskStatus(&subscriber.task.baseTask, subscriber.task.concurrentTaskCount, false)
 }
 
 // 观察下载任务状态变化的观察者
