@@ -4,8 +4,8 @@
 	<a href="https://github.com/swsk33/gopher-fetch/tags" target="_blank">
 		<img alt="GitHub Tag" src="https://img.shields.io/github/v/tag/swsk33/gopher-fetch">
 	</a>
-	<a href="https://go.dev/doc/devel/release#go1.25.0" target="_blank">
-		<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.25.0-green">
+	<a href="https://go.dev/doc/devel/release#go1.26.0" target="_blank">
+		<img alt="Static Badge" src="https://img.shields.io/badge/Go-1.26.0-green">
 	</a>
 	<a href="https://www.apache.org/licenses/" target="_blank">
 		<img alt="GitHub License" src="https://img.shields.io/github/license/swsk33/gopher-fetch">
@@ -14,6 +14,7 @@
 		<img src="https://img.shields.io/badge/Ask_Zread-_.svg?style=flat&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff" alt="zread"/>
 	</a>
 </p>
+
 
 ## 1，介绍
 一个Go实现的多线程下载库，封装了多线程下载文件的逻辑，能够通过编程的方式实现基本的多线程下载操作，核心功能：
@@ -432,7 +433,7 @@ func main() {
 	task := gopher_fetch.NewDefaultMonoGetTask(url, "downloads/draw.io.exe")
 	// 使用默认的回调函数订阅下载状态
 	task.SubscribeStatus(gopher_fetch.DefaultProcessLookup)
-	// 运行分片下载
+	// 运行下载
 	e := task.Run()
 	if e != nil {
 		fmt.Printf("下载文件出错！%s\n", e)
@@ -455,3 +456,20 @@ func main() {
 ```
 
 可根据实际情况，选择使用多线程分片下载还是单线程下载。
+
+## 9，单线程流式下载任务
+
+对于一些服务器动态生成或计算的文件，或服务器不支持返回文件大小的情况下，是无法提前获取文件大小的，此时强行使用多线程下载或单线程下载任务会无法进行。
+
+此时，可通过单线程流式下载任务`StreamGetTask`完成此类场景。可通过`NewStreamGetTask`创建一个流式下载任务，构造函数参数如下：
+
+- 参数`1`：`url`，下载地址
+- 参数`2`：`filePath`，下载文件的保存路径
+
+需要注意的是：`StreamGetTask`对象**不支持**保存下载进度或从进度文件恢复，其公开方法如下：
+
+- `Run()` 启动单线程流式下载任务
+- `CheckFile(algorithm, excepted string)` 检查文件摘要值，需要在调用`Run`方法并下载完成后再调用该函数
+- `SubscribeStatus(lookup func(status *TaskStatus))` 订阅该下载任务的实时下载状态
+
+此外，在使用`MonoGetTask`和`ParallelGetTask`对象下载文件时，如果下载前获取文件大小失败，则会**自动回退到单线程流式下载任务进行**，因此不用手动处理获取文件大小失败相关错误的逻辑。
